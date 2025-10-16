@@ -1,52 +1,44 @@
+// Load environment variables first
+const dotenv = require("dotenv");
+dotenv.config(); // Make sure this is at the very top
+
+// Core dependencies
 const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
 const morgan = require("morgan");
 const { Server } = require("socket.io");
+
+// Socket & models
 const socket = require("./socket/socket");
-const dotenv = require("dotenv");
 const Chat = require("./models/Chat");
 
-// middlewares
+// Middleware
 const { rateLimiter } = require("./middlewares/rateLimiter");
 
-// mongoose config
-require("./config/mongoose");
-//env config
-dotenv.config();
+// Mongoose config
+require("./config/mongoose"); // process.env.MONGO_URI now works
 
+// Initialize Express
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Allows cross-origin requests
+// Middlewares
 app.use(cors());
-// Parse JSON bodies (as sent by API clients)
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.set("trust proxy", true);
 app.set("view engine", "hbs");
-/** server HTTP request logging
- * :remote-addr - :remote-user [:date[clf]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"
- * */
-//logging HTTP requests to logs/access.log file
-// app.use(
-//     morgan("combined", {
-//         stream: fs.createWriteStream("./logs/access.log", { flags: "a" }),
-//     })
-// );
 
-// app.use(rateLimiter);
-
-// logging to console
+// Logging
 app.use(morgan("dev"));
 
-// define paths for express config
-const publicDirPath = path.join(__dirname, '../public');
-// serving public assets
+// Serve public folder
+const publicDirPath = path.join(__dirname, "../public");
 app.use(express.static(publicDirPath));
 
-// importing routes
+// Routes
 const adminRoutes = require("./routes/admin");
 const mentorRoutes = require("./routes/mentor");
 const studentRoutes = require("./routes/student");
@@ -57,7 +49,7 @@ const messageRoutes = require("./routes/message");
 const notificationRoutes = require("./routes/notification");
 const meetingRoutes = require("./routes/meeting");
 
-// setting routes
+// Set routes
 app.use("/", indexRoutes);
 app.use("/admin", adminRoutes);
 app.use("/mentor", mentorRoutes);
@@ -68,25 +60,25 @@ app.use("/messages", messageRoutes);
 app.use("/notifications", notificationRoutes);
 app.use("/meetings", meetingRoutes);
 
-// route for 404 not found page
-// app.get("*", (req, res) => {
-//     res.render("notFound");
-// })
+// Optional: 404 route
+// app.get("*", (req, res) => res.render("notFound"));
 
-const server = app.listen(PORT, () => console.log(`server running on port ${PORT}`));
+// Start server
+const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 
+// Socket.IO setup
 const io = new Server(server, {
-    pingTimeout: 60000,
-    cors: {
-        origin: "*",
-    },
+  pingTimeout: 60000,
+  cors: {
+    origin: "*",
+  },
 });
 
 global.msgSocketMap = {};
 global.notifySocketMap = {};
 
-// socket connection start
+// Start socket connections
 socket.start(io);
 
-// crons
+// Cron jobs
 require("./crons/interaction.cron");
